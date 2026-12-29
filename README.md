@@ -27,6 +27,41 @@ This project provisions a basic Kubernetes setup on Minikube using Terraform and
 - kubectl
 - (Optional) ngrok
 
+## Check an existing deployment without provisioning
+
+Run the offline tests from the repository root with Python 3.10+ and the
+standard library. They mock every kubectl call and need no cluster or credentials.
+
+```bash
+python3 -B -m unittest discover -s tests -v
+```
+
+For a live readiness check, first verify that a trusted, dedicated kubeconfig
+maps the context named `minikube` to your isolated local lab. A context name by
+itself cannot prove where it points. The script requires the file and context
+explicitly. Use a kubectl client with permission to read the Deployment and
+Service and list EndpointSlices in the intended namespace.
+
+```bash
+python3 scripts/check_nginx.py --context minikube \
+  --kubeconfig "$HOME/.kube/minikube-lab.yaml" --namespace nginx
+```
+
+Replace the sample file path with your lab config and match `--namespace` to
+`namespace_name` (default `nginx`). The check makes three scoped reads. It
+checks the latest Deployment generation and replica counts, the service
+selector and NodePort mapping, and at least one ready, non-terminating
+endpoint on the target port. It uses the live values so custom replica counts
+and port numbers work. It does not compare against Terraform state or test HTTP.
+
+Exit code 0 means the snapshot passed, 1 indicates a failed check or read, and
+2 indicates invalid arguments. Allow up to 15 seconds per kubectl command.
+If a rollout is still in progress, wait for it to finish and repeat the check.
+
+**Keep the existing setup helper separate.** `tf-script.sh` binds a proxy on
+all interfaces, accepts any host, automatically applies Terraform changes and
+can open an ngrok tunnel. None of those actions is needed for this check.
+
 ## Quick start
 
 ```bash
