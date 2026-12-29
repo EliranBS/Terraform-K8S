@@ -48,11 +48,30 @@ python3 scripts/check_nginx.py --context minikube \
 ```
 
 Replace the sample file path with your lab config and match `--namespace` to
-`namespace_name` (default `nginx`). The check makes three scoped reads. It
-checks the latest Deployment generation and replica counts, the service
-selector and NodePort mapping, and at least one ready, non-terminating
-endpoint on the target port. It uses the live values so custom replica counts
-and port numbers work. It does not compare against Terraform state or test HTTP.
+`namespace_name` (default `nginx`). The check makes three scoped reads.
+
+### Read the result
+
+With the [default settings](variables.tf), a healthy snapshot prints
+
+```text
+PASS: minikube/nginx - 1 ready replica(s), NodePort 31211 -> TCP 80
+```
+
+`PASS` means the Deployment has observed the latest generation and reached
+its desired replica counts, the [Service](service.tf) selector matches the
+pod template, and at least one ready, non-terminating endpoint advertises
+the target port.
+
+| Default port | Where it is used |
+| --- | --- |
+| `31211` | A client connects to this NodePort on a reachable node IP. |
+| `8080` | An in-cluster client connects to the Service on this port. |
+| `80` | Both routes target this port on the selected NGINX pods. |
+
+The summary uses the live NodePort and target port, so overrides may change
+the numbers. It does not compare Terraform state. Test HTTP separately
+from the intended client network.
 
 Exit code 0 means the snapshot passed, 1 indicates a failed check or read, and
 2 indicates invalid arguments. Allow up to 15 seconds per kubectl command.
