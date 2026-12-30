@@ -81,6 +81,19 @@ If a rollout is still in progress, wait for it to finish and repeat the check.
 all interfaces, accepts any host, automatically applies Terraform changes and
 can open an ngrok tunnel. None of those actions is needed for this check.
 
+## Check the Terraform connection before planning
+
+The provider in `provider.tf` defaults to `http://localhost:34343` through
+`var.kube_host`. The setup helper stops its own proxy when the script exits.
+A successful readiness check uses a separate kubectl connection and does
+not establish that Terraform can still reach the intended cluster.
+
+Before a later plan or cleanup, confirm the original working directory,
+state, workspace, variable values and cluster. If you used the default
+proxy endpoint, verify the trusted Minikube context and restore a local
+connection to the same lab. Stop if the target or state is uncertain.
+Rerunning `tf-script.sh` also applies changes.
+
 ## Quick start
 
 ```bash
@@ -104,6 +117,11 @@ terraform apply -auto-approve \
   -var='service_node_port=31212' \
   -var='service_port=8081'
 ```
+
+In this example, the client connects to port `31212` on the Minikube IP.
+Port `8081` is the Service port inside the cluster. The `nginx_node_port`
+output reads `var.service_node_port`, so it reports the configured value
+from Terraform state. Use the readiness check to inspect the live Service.
 
 ## Notes
 
