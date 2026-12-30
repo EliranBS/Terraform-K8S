@@ -101,6 +101,32 @@ class CheckNginx(unittest.TestCase):
             with self.subTest(state=state), patch.dict(self.endpoint, {"conditions": state}):
                 self.assertIn("No ready", self.invoke()[1])
 
+    def test_published_but_not_serving(self):
+        self.service["spec"]["publishNotReadyAddresses"] = True
+        self.endpoint["conditions"] = {"ready": True, "serving": False, "terminating": False}
+        run, output = self.invoke()
+        self.assertEqual(run.call_count, 3)
+        self.assertIn("No ready", output)
+
+    def test_mixed_backends_in_either_order(self):
+        self.service["spec"]["publishNotReadyAddresses"] = True
+        unavailable = dict(self.endpoint, conditions={"ready": True, "serving": False})
+        available = {"addresses": ["192.0.2.6"], "conditions": {"ready": True, "serving": True}}
+        for order in ([unavailable, available], [available, unavailable]):
+            with self.subTest(first=order[0]["addresses"]):
+                self.group["endpoints"] = order
+                self.assertEqual(self.invoke(expected=0)[0].call_count, 3)
+
+    def test_serving_does_not_replace_readiness_or_termination_checks(self):
+        for state, expected in (({"ready": True}, 0),
+                                ({"ready": True, "serving": None}, 0),
+                                ({"ready": False, "serving": True}, 1),
+                                ({"serving": True}, 1),
+                                ({"ready": True, "serving": True, "terminating": True}, 1)):
+            with self.subTest(state=state):
+                self.endpoint["conditions"] = state
+                self.assertEqual(self.invoke(expected=expected)[0].call_count, 3)
+
     def test_read_failure_never_prints_raw_response(self):
         for error in (FileNotFoundError(), subprocess.TimeoutExpired("kubectl", 15),
                       subprocess.CalledProcessError(1, "kubectl", stderr="private-data"),
