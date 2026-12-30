@@ -73,7 +73,9 @@ def check(flags):
             continue
         for endpoint in group["endpoints"]:
             conditions = endpoint.get("conditions", {})
+            # publishNotReadyAddresses can force ready=true on a non-serving Pod.
             if (endpoint.get("addresses") and conditions.get("ready") is True
+                    and conditions.get("serving") is not False
                     and not conditions.get("terminating")):
                 return f"{desired} ready replica(s), NodePort {port['nodePort']} -> TCP {target}"
     raise CheckError("No ready, non-terminating endpoint on the NGINX target port")

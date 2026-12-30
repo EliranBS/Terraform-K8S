@@ -61,7 +61,11 @@ PASS: minikube/nginx - 1 ready replica(s), NodePort 31211 -> TCP 80
 `PASS` means the Deployment has observed the latest generation and reached
 its desired replica counts, the [Service](service.tf) selector matches the
 pod template, and at least one ready, non-terminating endpoint advertises
-the target port.
+the target port. The check skips endpoints with `serving: false` even if
+`ready: true`. A Service with `publishNotReadyAddresses: true` can publish
+unready Pods that way. If `serving` is absent or null, the check still
+requires explicit `ready: true` and excludes terminating endpoints.
+See [EndpointSlice conditions](https://kubernetes.io/docs/concepts/services-networking/endpoint-slices/#conditions).
 
 | Default port | Where it is used |
 | --- | --- |
